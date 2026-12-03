@@ -22,15 +22,33 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Extract project
-        run: unzip -o IRON_CAMERA_SCANNER_V0_7_CLOUD_BUILD.zip -d project
+      - name: Find and extract ZIP
+        run: |
+          ZIP_FILE=$(find . -maxdepth 1 -type f -iname '*.zip' | head -n 1)
+          if [ -z "$ZIP_FILE" ]; then
+            echo "Aucune archive ZIP trouvee"
+            exit 1
+          fi
+          mkdir project
+          unzip -o "$ZIP_FILE" -d project
+
+      - name: Locate Android project
+        run: |
+          SETTINGS=$(find project -name settings.gradle -o -name settings.gradle.kts | head -n 1)
+          if [ -z "$SETTINGS" ]; then
+            echo "settings.gradle introuvable"
+            find project -maxdepth 4 -type f
+            exit 1
+          fi
+          echo "PROJECT_DIR=$(dirname "$SETTINGS")" >> "$GITHUB_ENV"
 
       - name: Build APK
-        run: cd project && gradle --no-daemon assembleDebug
+        run: cd "$PROJECT_DIR" && gradle --no-daemon assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: IRON-CAMERA-SCANNER-V0.7-APK
-          path: project/app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
+
 
